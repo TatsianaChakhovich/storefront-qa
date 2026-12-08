@@ -1,6 +1,6 @@
 output "web_url" {
   description = "Storefront website"
-  value       = "https://${aws_cloudfront_distribution.site.domain_name}"
+  value       = var.enable_cloudfront ? "https://${aws_cloudfront_distribution.site[0].domain_name}" : trimsuffix(aws_apigatewayv2_stage.default.invoke_url, "/")
 }
 
 output "api_url" {

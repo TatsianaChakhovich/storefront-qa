@@ -20,3 +20,9 @@ variable "log_retention_days" {
   type    = number
   default = 14
 }
+
+variable "enable_cloudfront" {
+  description = "Serve the pages from S3 through CloudFront. When false, the Lambda serves them through API Gateway."
+  type        = bool
+  default     = false
+}
