@@ -1,11 +1,9 @@
 name: CI
 
-# Runs on every pull request and branch push, and is reused by the deploy
+# Runs on every pull request, and is reused by the deploy
 # pipeline as its "build and test" stage.
 on:
   pull_request:
-  push:
-    branches-ignore: [main]
   workflow_call:
 
 permissions:
