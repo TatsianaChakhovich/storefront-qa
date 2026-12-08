@@ -79,7 +79,7 @@ def _to_dynamo(value):
         return {k: _to_dynamo(v) for k, v in value.items()}
     if isinstance(value, bool):
         return value
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         return Decimal(str(value))
     return value
 
