@@ -34,6 +34,16 @@ variable "project_name" {
   default = "storefront-qa"
 }
 
+variable "github_sub_prefix" {
+  description = <<-EOT
+    The repo's OIDC subject prefix, from GitHub: Settings > Actions > OIDC.
+    Repos created after mid-2026 use IDs, e.g. "repo:owner@123/name@456".
+    Leave empty for older repos ("repo:owner/name").
+  EOT
+  type        = string
+  default     = ""
+}
+
 variable "create_oidc_provider" {
   description = "Set to false if your AWS account already has the GitHub OIDC provider"
   type        = bool
@@ -82,6 +92,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
+  sub_prefix        = var.github_sub_prefix != "" ? var.github_sub_prefix : "repo:${var.github_repo}"
   oidc_provider_arn = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : "arn:aws:iam::${data.aws_caller_identity.current.account_id}:oidc-provider/token.actions.githubusercontent.com"
 }
 
@@ -101,7 +112,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values   = ["${local.sub_prefix}:ref:refs/heads/main"]
     }
   }
 }
