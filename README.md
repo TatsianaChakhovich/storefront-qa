@@ -16,7 +16,7 @@ The store has five pages: catalog, product details, cart, checkout and order con
 
 A few rules give the tests something to work with. Shipping is free from \$50, otherwise \$5. The code SAVE10 takes 10% off orders of \$50 or more. You can buy up to 10 of an item, and never more than what's in stock. I set the prices so carts land right on the edge: Yoga Mat plus Jump Rope is \$49.99, and two Foam Rollers are exactly \$50.00.
 
-On AWS, the pages are served from S3 through CloudFront, and the API is a Python Lambda function behind API Gateway, with data in DynamoDB. The same Lambda code can also run locally with an in-memory store, which is how CI runs the full test suite before anything gets deployed.
+On AWS, the API is a Python Lambda function behind API Gateway, with data in DynamoDB. The pages are meant to be served from S3 through CloudFront; new AWS accounts need AWS Support to verify them before they can create CloudFront, so until then the same Lambda also serves the pages (`enable_cloudfront = false` in Terraform). The same Lambda code can also run locally with an in-memory store, which is how CI runs the full test suite before anything gets deployed.
 
 ```mermaid
 flowchart LR

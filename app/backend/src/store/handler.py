@@ -8,6 +8,7 @@ import logging
 import re
 import time
 
+from . import static_site
 from .repository import make_repository
 from .service import StoreError, StoreService
 
@@ -100,7 +101,13 @@ def handler(event, context):
     method = http.get("method", "GET")
     path = event.get("rawPath", "/")
 
-    if method == "OPTIONS":
+    page = None
+    if method in ("GET", "HEAD") and not path.startswith("/api/"):
+        page = static_site.find(path)
+
+    if page is not None:
+        status, payload = 200, None
+    elif method == "OPTIONS":
         status, payload = 204, None
     else:
         try:
@@ -126,4 +133,11 @@ def handler(event, context):
             }
         )
     )
+    if page is not None:
+        text, content_type = page
+        return {
+            "statusCode": 200,
+            "headers": {"Content-Type": content_type, "Cache-Control": "no-cache"},
+            "body": text,
+        }
     return _response(status, payload)

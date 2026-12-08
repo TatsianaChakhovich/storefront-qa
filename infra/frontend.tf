@@ -1,15 +1,21 @@
 # Static site: a private S3 bucket served through CloudFront (HTTPS).
 # Only CloudFront can read the bucket (Origin Access Control).
+#
+# Created only when var.enable_cloudfront is true. New AWS accounts must be
+# verified by AWS Support before they can create CloudFront distributions;
+# until then the Lambda serves the pages itself through API Gateway.
 
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "site" {
+  count         = var.enable_cloudfront ? 1 : 0
   bucket        = "${var.project_name}-site-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
 }
 
 resource "aws_s3_bucket_public_access_block" "site" {
-  bucket                  = aws_s3_bucket.site.id
+  count                   = var.enable_cloudfront ? 1 : 0
+  bucket                  = aws_s3_bucket.site[0].id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -17,6 +23,7 @@ resource "aws_s3_bucket_public_access_block" "site" {
 }
 
 resource "aws_cloudfront_origin_access_control" "site" {
+  count                             = var.enable_cloudfront ? 1 : 0
   name                              = "${var.project_name}-site"
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
@@ -24,15 +31,16 @@ resource "aws_cloudfront_origin_access_control" "site" {
 }
 
 resource "aws_cloudfront_distribution" "site" {
+  count               = var.enable_cloudfront ? 1 : 0
   enabled             = true
   comment             = "${var.project_name} storefront"
   default_root_object = "index.html"
   price_class         = "PriceClass_100"
 
   origin {
-    domain_name              = aws_s3_bucket.site.bucket_regional_domain_name
+    domain_name              = aws_s3_bucket.site[0].bucket_regional_domain_name
     origin_id                = "site"
-    origin_access_control_id = aws_cloudfront_origin_access_control.site.id
+    origin_access_control_id = aws_cloudfront_origin_access_control.site[0].id
   }
 
   default_cache_behavior {
@@ -58,9 +66,10 @@ resource "aws_cloudfront_distribution" "site" {
 }
 
 data "aws_iam_policy_document" "site" {
+  count = var.enable_cloudfront ? 1 : 0
   statement {
     actions   = ["s3:GetObject"]
-    resources = ["${aws_s3_bucket.site.arn}/*"]
+    resources = ["${aws_s3_bucket.site[0].arn}/*"]
     principals {
       type        = "Service"
       identifiers = ["cloudfront.amazonaws.com"]
@@ -68,14 +77,15 @@ data "aws_iam_policy_document" "site" {
     condition {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
-      values   = [aws_cloudfront_distribution.site.arn]
+      values   = [aws_cloudfront_distribution.site[0].arn]
     }
   }
 }
 
 resource "aws_s3_bucket_policy" "site" {
-  bucket = aws_s3_bucket.site.id
-  policy = data.aws_iam_policy_document.site.json
+  count  = var.enable_cloudfront ? 1 : 0
+  bucket = aws_s3_bucket.site[0].id
+  policy = data.aws_iam_policy_document.site[0].json
 }
 
 locals {
@@ -90,8 +100,8 @@ locals {
 }
 
 resource "aws_s3_object" "static" {
-  for_each     = toset(local.static_files)
-  bucket       = aws_s3_bucket.site.id
+  for_each     = var.enable_cloudfront ? toset(local.static_files) : toset([])
+  bucket       = aws_s3_bucket.site[0].id
   key          = each.value
   source       = "${local.frontend_dir}/${each.value}"
   etag         = filemd5("${local.frontend_dir}/${each.value}")
@@ -99,8 +109,40 @@ resource "aws_s3_object" "static" {
 }
 
 resource "aws_s3_object" "config" {
-  bucket       = aws_s3_bucket.site.id
+  count        = var.enable_cloudfront ? 1 : 0
+  bucket       = aws_s3_bucket.site[0].id
   key          = "config.js"
   content      = "window.STORE_CONFIG = { apiBase: \"${trimsuffix(aws_apigatewayv2_stage.default.invoke_url, "/")}\" };\n"
   content_type = "application/javascript; charset=utf-8"
+}
+
+# These resources gained a count; keep the ones that already exist.
+moved {
+  from = aws_s3_bucket.site
+  to   = aws_s3_bucket.site[0]
+}
+
+moved {
+  from = aws_s3_bucket_public_access_block.site
+  to   = aws_s3_bucket_public_access_block.site[0]
+}
+
+moved {
+  from = aws_cloudfront_origin_access_control.site
+  to   = aws_cloudfront_origin_access_control.site[0]
+}
+
+moved {
+  from = aws_cloudfront_distribution.site
+  to   = aws_cloudfront_distribution.site[0]
+}
+
+moved {
+  from = aws_s3_bucket_policy.site
+  to   = aws_s3_bucket_policy.site[0]
+}
+
+moved {
+  from = aws_s3_object.config
+  to   = aws_s3_object.config[0]
 }

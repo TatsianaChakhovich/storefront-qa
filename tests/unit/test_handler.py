@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from store import handler as handler_module
@@ -67,3 +68,64 @@ def test_unexpected_error_is_500_without_leaking_details(monkeypatch):
     status, payload, _ = call("GET", "/api/products")
     assert status == 500
     assert "hunter2" not in json.dumps(payload)
+
+
+# --- Pages served by the Lambda (deploys without CloudFront) ------------------
+
+FRONTEND = Path(__file__).resolve().parents[2] / "app" / "frontend"
+
+
+@pytest.fixture
+def pages(monkeypatch):
+    monkeypatch.setenv("STATIC_DIR", str(FRONTEND))
+
+
+def call_raw(method: str, path: str):
+    event = {"rawPath": path, "requestContext": {"http": {"method": method}}}
+    return handler_module.handler(event, None)
+
+
+@pytest.mark.parametrize("path", ["/", "/index.html"])
+def test_root_serves_catalog_page(pages, path):
+    response = call_raw("GET", path)
+
+    assert response["statusCode"] == 200
+    assert response["headers"]["Content-Type"].startswith("text/html")
+    assert 'data-page="catalog"' in response["body"]
+
+
+@pytest.mark.parametrize(
+    ("path", "content_type"),
+    [
+        ("/cart.html", "text/html"),
+        ("/app.js", "application/javascript"),
+        ("/styles.css", "text/css"),
+    ],
+)
+def test_static_files_have_right_content_type(pages, path, content_type):
+    response = call_raw("GET", path)
+
+    assert response["statusCode"] == 200
+    assert response["headers"]["Content-Type"].startswith(content_type)
+
+
+@pytest.mark.parametrize("path", ["/../pyproject.toml", "/nope.html", "/secrets.txt", "/a/b.html"])
+def test_unknown_or_unsafe_paths_are_not_served(pages, path):
+    response = call_raw("GET", path)
+
+    assert response["statusCode"] == 404
+    assert json.loads(response["body"])["error"] == "route_not_found"
+
+
+def test_api_routes_still_return_json(pages):
+    status, payload, headers = call("GET", "/api/health")
+
+    assert status == 200
+    assert headers["Content-Type"] == "application/json"
+    assert payload == {"status": "ok"}
+
+
+def test_pages_are_not_served_without_a_static_folder(monkeypatch, tmp_path):
+    monkeypatch.setenv("STATIC_DIR", str(tmp_path))
+
+    assert call_raw("GET", "/index.html")["statusCode"] == 404
