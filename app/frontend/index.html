@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop | Storefront</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+</head>
+<body data-page="catalog">
+  <header data-testid="site-header">
+    <a class="logo" href="index.html" data-testid="logo">Storefront</a>
+    <nav>
+      <a href="index.html" data-testid="nav-shop">Shop</a>
+      <a href="cart.html" data-testid="nav-cart">Cart (<span data-testid="cart-count">0</span>)</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Fitness gear</h1>
+    <p class="note">Free shipping on orders of $50.00 or more. Use code <strong>SAVE10</strong> for 10% off $50+.</p>
+    <p class="message" role="alert" data-testid="message"></p>
+    <div class="products" data-testid="product-list"></div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

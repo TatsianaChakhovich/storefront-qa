@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout | Storefront</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+</head>
+<body data-page="checkout">
+  <header data-testid="site-header">
+    <a class="logo" href="index.html" data-testid="logo">Storefront</a>
+    <nav>
+      <a href="index.html" data-testid="nav-shop">Shop</a>
+      <a href="cart.html" data-testid="nav-cart">Cart (<span data-testid="cart-count">0</span>)</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Checkout</h1>
+    <section class="panel">
+      <p class="empty" data-testid="empty-cart" hidden>Your cart is empty. <a href="index.html">Continue shopping</a></p>
+      <h2>Order summary</h2>
+      <ul data-testid="summary-lines"></ul>
+      <dl class="totals" data-testid="totals">
+        <dt>Subtotal</dt><dd data-testid="subtotal">$0.00</dd>
+        <dt>Discount</dt><dd data-testid="discount">$0.00</dd>
+        <dt>Shipping</dt><dd data-testid="shipping">$0.00</dd>
+        <dt>Total</dt><dd data-testid="total">$0.00</dd>
+      </dl>
+      <p><a href="cart.html" data-testid="edit-cart">Edit cart</a></p>
+      <form data-testid="checkout-form" novalidate>
+        <label>Email <input type="email" name="email" data-testid="email" autocomplete="email"></label>
+        <label>Discount code <input type="text" name="discountCode" data-testid="discount-code"></label>
+        <button type="submit" data-testid="place-order">Place order</button>
+      </form>
+      <p class="message" role="alert" data-testid="message"></p>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

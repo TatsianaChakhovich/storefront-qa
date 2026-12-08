@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Test output
+reports/
+test-results/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+infra/build/
+*.tfvars
+.terraform.lock.hcl.bak
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

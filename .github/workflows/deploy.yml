@@ -1,0 +1,101 @@
+name: Deploy
+
+# Build -> test -> deploy -> test again against the live environment.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never run two deploys at once; a newer push waits for the running one.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # lets the job request an OIDC token for AWS
+
+jobs:
+  build-and-test:
+    name: Build + test
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Terraform apply
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    outputs:
+      web_url: ${{ steps.out.outputs.web_url }}
+      api_url: ${{ steps.out.outputs.api_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+          terraform_wrapper: false
+      - name: Terraform init
+        run: >
+          terraform -chdir=infra init -input=false
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="key=storefront-qa/terraform.tfstate"
+          -backend-config="region=${{ vars.AWS_REGION }}"
+      - name: Terraform plan
+        run: >
+          terraform -chdir=infra plan -input=false -out=tfplan
+          -var="aws_region=${{ vars.AWS_REGION }}"
+          -var="alarm_email=${{ vars.ALARM_EMAIL }}"
+      - name: Terraform apply
+        run: terraform -chdir=infra apply -input=false tfplan
+      - name: Read outputs
+        id: out
+        run: |
+          echo "web_url=$(terraform -chdir=infra output -raw web_url)" >> "$GITHUB_OUTPUT"
+          echo "api_url=$(terraform -chdir=infra output -raw api_url)" >> "$GITHUB_OUTPUT"
+      - name: Summary
+        run: |
+          {
+            echo "### Deployed"
+            echo "- Website: $(terraform -chdir=infra output -raw web_url)"
+            echo "- API: $(terraform -chdir=infra output -raw api_url)"
+            echo "- Dashboard: $(terraform -chdir=infra output -raw dashboard_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  post-deploy-tests:
+    name: API + UI tests (AWS)
+    needs: deploy
+    runs-on: ubuntu-latest
+    env:
+      API_URL: ${{ needs.deploy.outputs.api_url }}
+      WEB_URL: ${{ needs.deploy.outputs.web_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Wait for the site (CloudFront can take a few minutes on first deploy)
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf "$API_URL/api/health" && curl -sf "$WEB_URL" > /dev/null && exit 0
+            sleep 10
+          done
+          echo "Deployed site did not become healthy" && exit 1
+      - name: API and UI tests against AWS
+        run: >
+          pytest -m "api or ui"
+          --tracing retain-on-failure
+          --screenshot only-on-failure
+          --junitxml=reports/e2e-aws.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aws-e2e-results
+          path: |
+            reports/
+            test-results/

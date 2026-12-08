@@ -1,0 +1,39 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; color: #1d2433; background: #f6f7fb; }
+header { background: #1d2433; color: #fff; padding: 1rem 2rem; display: flex; align-items: center; gap: 1.5rem; }
+header a { color: #fff; text-decoration: none; }
+.logo { font-weight: 800; font-size: 1.4rem; }
+nav { margin-left: auto; display: flex; gap: 1.25rem; font-weight: 600; }
+main { padding: 2rem; max-width: 960px; margin: 0 auto; }
+h1 { margin-top: 0; }
+a { color: #2f6fed; }
+.note { color: #5b6478; }
+.products { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+.product, .panel { background: #fff; border-radius: 10px; padding: 1rem 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.product { display: flex; flex-direction: column; gap: .4rem; }
+.product h2 { margin: 0; font-size: 1.05rem; }
+.price { font-weight: 700; font-size: 1.1rem; }
+.stock { font-size: .85rem; color: #5b6478; }
+button, .button { display: inline-block; background: #2f6fed; color: #fff; border: 0; border-radius: 6px; padding: .6rem 1rem; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 1rem; }
+button:hover, .button:hover { background: #2459c4; }
+button:disabled { background: #9db6ec; cursor: wait; }
+button.secondary { background: #e4e8f2; color: #1d2433; }
+.inline-form { display: flex; align-items: flex-end; gap: .75rem; }
+.cart-line { display: grid; grid-template-columns: 1fr 4.5rem 5rem auto; align-items: center; gap: .75rem; padding: .5rem 0; border-bottom: 1px solid #eef0f5; }
+.totals { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; max-width: 320px; margin-left: auto; }
+.totals dd { margin: 0; text-align: right; }
+.totals dt:last-of-type, .totals dd:last-of-type { font-weight: 700; }
+form { display: flex; flex-direction: column; gap: .6rem; margin-top: 1rem; max-width: 420px; }
+label { display: flex; flex-direction: column; font-size: .9rem; gap: .2rem; }
+input { padding: .45rem; border: 1px solid #c9cfdc; border-radius: 6px; font-size: 1rem; }
+.message { min-height: 1.2rem; color: #b42318; font-weight: 600; }
+.success { color: #067647; font-weight: 600; }
+.confirmation { border-left: 4px solid #12b76a; }
+.empty, .not-found { color: #5b6478; }
+@media (max-width: 640px) {
+  header { padding: .75rem 1rem; }
+  main { padding: 1rem; }
+  .cart-line { grid-template-columns: 1fr 4rem; }
+  .inline-form { flex-direction: column; align-items: stretch; }
+}

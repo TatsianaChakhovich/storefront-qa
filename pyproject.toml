@@ -1,0 +1,23 @@
+[project]
+name = "storefront-qa"
+version = "1.0.0"
+description = "QA automation portfolio: a small serverless store with Pytest + Playwright tests, Terraform and GitHub Actions"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "app/backend/src"]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: fast tests of business rules, no network",
+    "api: HTTP tests against a running API",
+    "ui: Playwright browser tests",
+    "smoke: small, safe subset used after deploy and by scheduled monitoring",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]

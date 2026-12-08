@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order confirmed | Storefront</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js"></script>
+</head>
+<body data-page="order">
+  <header data-testid="site-header">
+    <a class="logo" href="index.html" data-testid="logo">Storefront</a>
+    <nav>
+      <a href="index.html" data-testid="nav-shop">Shop</a>
+      <a href="cart.html" data-testid="nav-cart">Cart (<span data-testid="cart-count">0</span>)</a>
+    </nav>
+  </header>
+  <main>
+    <p class="not-found" data-testid="not-found" hidden>Sorry, we couldn't find that order.</p>
+    <section class="panel confirmation" data-testid="order-confirmation">
+      <h1>Thank you!</h1>
+      <p>Order <strong data-testid="order-id"></strong> is confirmed.</p>
+      <p>A receipt was sent to <span data-testid="order-email"></span>.</p>
+      <ul data-testid="order-lines"></ul>
+      <dl class="totals" data-testid="totals">
+        <dt>Subtotal</dt><dd data-testid="subtotal">$0.00</dd>
+        <dt>Discount</dt><dd data-testid="discount">$0.00</dd>
+        <dt>Shipping</dt><dd data-testid="shipping">$0.00</dd>
+        <dt>Total</dt><dd data-testid="total">$0.00</dd>
+      </dl>
+      <a class="button" href="index.html" data-testid="continue-shopping">Continue shopping</a>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

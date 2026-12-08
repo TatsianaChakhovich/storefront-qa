@@ -1,0 +1,37 @@
+name: Synthetic monitor
+
+# Outside-in health check of the live site. GitHub emails you when a
+# scheduled run fails, so this doubles as a simple uptime alert.
+on:
+  schedule:
+    - cron: "17 */6 * * *" # every 6 hours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke tests (live)
+    if: vars.API_URL != '' && vars.WEB_URL != ''
+    runs-on: ubuntu-latest
+    env:
+      API_URL: ${{ vars.API_URL }}
+      WEB_URL: ${{ vars.WEB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Smoke tests
+        run: pytest -m smoke --tracing retain-on-failure --junitxml=reports/smoke.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-results
+          path: |
+            reports/
+            test-results/

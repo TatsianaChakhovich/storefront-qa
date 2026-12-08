@@ -1,0 +1,7 @@
+[
+  {"id": "p-001", "name": "Yoga Mat", "description": "Non-slip 6 mm mat", "price_cents": 2999, "stock": 10000},
+  {"id": "p-002", "name": "Jump Rope", "description": "Adjustable speed rope", "price_cents": 2000, "stock": 10000},
+  {"id": "p-003", "name": "Water Bottle", "description": "Insulated, 750 ml", "price_cents": 1500, "stock": 10000},
+  {"id": "p-004", "name": "Foam Roller", "description": "High-density, 45 cm", "price_cents": 2500, "stock": 10000},
+  {"id": "p-005", "name": "Limited Hoodie", "description": "Small batch, while supplies last", "price_cents": 6000, "stock": 3}
+]
