@@ -8,7 +8,7 @@ I built this project to show how I write automated tests and how I plug them int
 
 It's a small online store running on AWS, with 165 tests in Python and Playwright, Terraform for the infrastructure, and GitHub Actions that test every change, deploy only when the tests pass, and then test the live site again.
 
-Live demo: `<CloudFront URL>`
+Live demo: https://vxhavqp1nb.execute-api.us-west-2.amazonaws.com/
 
 ## The app
 

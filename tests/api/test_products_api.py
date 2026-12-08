@@ -51,7 +51,9 @@ def test_unknown_route_returns_404(api):
 
 
 def test_cors_header_is_present(api):
-    response = api.products()
+    # Browsers send an Origin header on cross-site requests. API Gateway adds
+    # CORS headers only when it sees one, so the test sends it too.
+    response = api.raw("GET", "/api/products", headers={"Origin": "https://example.com"})
     assert response.headers.get("Access-Control-Allow-Origin") == "*"
 
 
