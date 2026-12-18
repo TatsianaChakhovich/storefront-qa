@@ -1,0 +1,68 @@
+# The store as a Deployment plus a Service, so other pods reach it at
+# http://storefront:8000.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront
+  namespace: storefront
+  labels:
+    app: storefront
+spec:
+  # One replica on purpose: the local build keeps carts in memory, so two
+  # pods would each have their own carts. On AWS the data lives in DynamoDB.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storefront
+  template:
+    metadata:
+      labels:
+        app: storefront
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: app
+          image: storefront-app:ci
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          # Kubernetes sends traffic only once this passes...
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          # ...and restarts the container if this keeps failing.
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: storefront
+  namespace: storefront
+spec:
+  selector:
+    app: storefront
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

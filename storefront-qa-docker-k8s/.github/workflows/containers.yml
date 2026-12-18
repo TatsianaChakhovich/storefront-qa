@@ -1,0 +1,81 @@
+name: Containers
+
+# Builds the app and test images, then runs the full API + UI suite two ways:
+# with Docker Compose, and inside a throwaway Kubernetes cluster (kind).
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run app + tests
+        run: docker compose up --build --exit-code-from tests
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compose-results
+          path: |
+            reports/
+            test-results/
+
+  kubernetes:
+    name: Kubernetes (kind)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build images
+        run: |
+          docker build -f docker/app.Dockerfile -t storefront-app:ci .
+          docker build -f docker/tests.Dockerfile -t storefront-tests:ci .
+
+      - name: Create cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: storefront
+
+      - name: Load images into the cluster
+        run: |
+          kind load docker-image storefront-app:ci --name storefront
+          kind load docker-image storefront-tests:ci --name storefront
+
+      - name: Deploy the app
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/app.yaml
+          kubectl -n storefront rollout status deployment/storefront --timeout=120s
+
+      - name: Run tests as a Job
+        run: |
+          kubectl apply -f k8s/tests-job.yaml
+          # Wait for the Job to succeed or fail, whichever comes first.
+          for i in $(seq 1 180); do
+            ok=$(kubectl -n storefront get job storefront-tests -o jsonpath='{.status.succeeded}')
+            bad=$(kubectl -n storefront get job storefront-tests -o jsonpath='{.status.failed}')
+            [ "$ok" = "1" ] && echo "Tests passed" && exit 0
+            [ -n "$bad" ] && [ "$bad" != "0" ] && echo "Tests failed" && exit 1
+            sleep 5
+          done
+          echo "Timed out waiting for the test Job" && exit 1
+
+      - name: Collect logs
+        if: always()
+        run: |
+          mkdir -p reports
+          kubectl -n storefront logs job/storefront-tests > reports/k8s-tests.log 2>&1 || true
+          kubectl -n storefront logs deployment/storefront > reports/k8s-app.log 2>&1 || true
+          kubectl -n storefront get all,events > reports/k8s-state.txt 2>&1 || true
+          tail -40 reports/k8s-tests.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kubernetes-results
+          path: reports/

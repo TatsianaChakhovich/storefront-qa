@@ -1,0 +1,28 @@
+# Run the store and the whole API + UI suite with one command:
+#
+#   docker compose up --build --exit-code-from tests
+#
+# The tests wait until the app's health check passes. Reports land in ./reports.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+    image: storefront-app:local
+    ports:
+      - "8000:8000"
+
+  tests:
+    build:
+      context: .
+      dockerfile: docker/tests.Dockerfile
+    image: storefront-tests:local
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      API_URL: http://app:8000
+      WEB_URL: http://app:8000
+    volumes:
+      - ./reports:/tests/reports
+      - ./test-results:/tests/test-results
