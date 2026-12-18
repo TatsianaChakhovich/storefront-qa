@@ -2,6 +2,7 @@
 
     python app/local_server.py            # http://localhost:8000
     PORT=9000 python app/local_server.py
+    HOST=0.0.0.0 python app/local_server.py   # inside a container
 
 The API runs in-memory (no AWS needed), so CI can run the full API and UI
 test suites before anything is deployed.
@@ -92,7 +93,9 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
 
 def main() -> None:
     port = int(os.environ.get("PORT", "8000"))
-    server = ThreadingHTTPServer(("127.0.0.1", port), LocalRequestHandler)
+    # 127.0.0.1 by default; containers set HOST=0.0.0.0 so other pods can reach it.
+    host = os.environ.get("HOST", "127.0.0.1")
+    server = ThreadingHTTPServer((host, port), LocalRequestHandler)
     print(f"Storefront running at http://localhost:{port}")
     server.serve_forever()
 

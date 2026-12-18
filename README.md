@@ -2,11 +2,12 @@
 
 [![CI](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/ci.yml/badge.svg)](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/ci.yml)
 [![Deploy](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/deploy.yml/badge.svg)](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/deploy.yml)
+[![Containers](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/containers.yml/badge.svg)](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/containers.yml)
 [![Monitor](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/monitor.yml/badge.svg)](https://github.com/TatsianaChakhovich/storefront-qa/actions/workflows/monitor.yml)
 
 I built this project to show how I write automated tests and how I plug them into a CI/CD pipeline.
 
-It's a small online store running on AWS, with 165 tests in Python and Playwright, Terraform for the infrastructure, and GitHub Actions that test every change, deploy only when the tests pass, and then test the live site again.
+It's a small online store running on AWS, with 165 tests in Python and Playwright, Terraform for the infrastructure, Docker and Kubernetes for running the tests in containers, and GitHub Actions that test every change, deploy only when the tests pass, and then test the live site again.
 
 Live demo: https://vxhavqp1nb.execute-api.us-west-2.amazonaws.com/
 
@@ -68,6 +69,8 @@ flowchart LR
     D --> M[monitor.yml: every 6 hours]
 ```
 
+`containers.yml` runs on every pull request too. It builds a Docker image for the app and one for the tests, then runs the full API and UI suite twice: once with Docker Compose, and once inside a Kubernetes cluster that it creates in the runner. More on that below.
+
 On the AWS side, CloudWatch alarms email me about Lambda errors, 5xx responses, slow responses (p95 over 1 second) and throttling, and there's a dashboard for traffic and latency.
 
 ## Running it
@@ -99,6 +102,41 @@ terraform apply -var="github_repo=TatsianaChakhovich/storefront-qa"
 
 Then add `AWS_ROLE_ARN`, `TF_STATE_BUCKET` and `AWS_REGION` as repository variables in GitHub and push to `main`. Everything is pay-per-use, so it costs a few cents a month at most.
 
+## Docker and Kubernetes
+
+The app and the tests each have their own image in `docker/`:
+
+- `app.Dockerfile` runs the store on `python:3.12-slim` as a non-root user, with a health check on `/api/health`.
+- `tests.Dockerfile` starts from Microsoft's Playwright image, so Chromium and its system libraries are already there, and runs `pytest`.
+
+With Docker installed, one command builds both, starts the store, waits for its health check, and runs every API and UI test:
+
+```bash
+docker compose up --build --exit-code-from tests
+```
+
+The exit code is the tests' exit code, and the reports land in `reports/`. To run something else, pass pytest arguments, for example `docker compose run tests -m smoke`.
+
+In CI, the `kubernetes` job in `containers.yml` goes one step further. It creates a cluster with [kind](https://kind.sigs.k8s.io/), loads both images, and applies the files in `k8s/`:
+
+| File | What it does |
+|---|---|
+| `namespace.yaml` | Keeps everything in a `storefront` namespace |
+| `app.yaml` | A Deployment and a Service. Readiness and liveness probes on `/api/health`, CPU and memory limits, non-root and a read-only file system |
+| `tests-job.yaml` | A Job that runs the suite once against `http://storefront:8000`, with no retries, so a failure is never hidden |
+
+The workflow waits for the rollout, runs the Job, fails the build if the Job fails, and saves the test log, app log and cluster events as artifacts.
+
+```mermaid
+flowchart LR
+    B[Build images] --> K[kind cluster]
+    K --> D[Deployment + Service]
+    D -->|ready| J[Test Job]
+    J --> R[Logs and reports]
+```
+
+The Deployment runs one replica on purpose. The local build keeps carts in memory, so two pods would each have their own carts and tests would fail at random. On AWS the data is in DynamoDB, which is what would let the app scale out.
+
 ## Layout
 
 ```
@@ -107,8 +145,10 @@ tests/unit/           business rules and DynamoDB code
 tests/api/            HTTP tests
 tests/ui/             Playwright tests; pages/ holds the page objects
 tests/support/        API client and test data
+docker/               Dockerfiles for the app and the test runner
+k8s/                  Kubernetes namespace, app Deployment and Service, test Job
 infra/                Terraform
-.github/workflows/    ci.yml, deploy.yml, monitor.yml
+.github/workflows/    ci.yml, deploy.yml, containers.yml, monitor.yml
 ```
 
 Next on my list: load tests with k6, accessibility checks with axe-core, and a staging environment with a manual approval step.
