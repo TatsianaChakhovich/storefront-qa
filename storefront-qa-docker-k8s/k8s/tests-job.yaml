@@ -1,0 +1,32 @@
+# Runs the API + UI suite once, inside the cluster, against the Service.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: storefront-tests
+  namespace: storefront
+spec:
+  backoffLimit: 0 # a failed run is a failed run; no silent retries
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: storefront-tests
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: tests
+          image: storefront-tests:ci
+          imagePullPolicy: IfNotPresent
+          args: ["-m", "api or ui", "--junitxml=reports/results.xml"]
+          env:
+            - name: API_URL
+              value: http://storefront:8000
+            - name: WEB_URL
+              value: http://storefront:8000
+          resources:
+            requests:
+              cpu: 500m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
