@@ -7,7 +7,7 @@
 
 I built this project to show how I write automated tests and how I plug them into a CI/CD pipeline.
 
-It's a small online store running on AWS, with 165 tests in Python and Playwright, Terraform for the infrastructure, Docker and Kubernetes for running the tests in containers, and GitHub Actions that test every change, deploy only when the tests pass, and then test the live site again.
+It's a small online store running on AWS, with 176 tests in Python and Playwright, Terraform for the infrastructure, Docker and Kubernetes for running the tests in containers, and GitHub Actions that test every change, deploy only when the tests pass, and then test the live site again.
 
 Live demo: https://vxhavqp1nb.execute-api.us-west-2.amazonaws.com/
 
@@ -29,7 +29,7 @@ flowchart LR
 
 | Layer | Tests | Tools | What they cover |
 |---|---|---|---|
-| Unit | 45 | pytest, moto | Pricing and discount rules, API routing, DynamoDB code |
+| Unit | 56 | pytest, moto | Pricing and discount rules, API routing, DynamoDB code |
 | API | 63 | pytest, requests | Every endpoint, cart and checkout flows, bad input, concurrent checkouts |
 | UI | 57 | pytest, Playwright | Customer journeys across all five pages, mobile, error handling |
 
@@ -52,9 +52,21 @@ I spent a lot of time on the unhappy paths: quantities of -1, 0 and 11, invalid 
 
 Two of those tests found real bugs. A test that fires several checkouts for the same cart at once created duplicate orders about one time in twenty. I fixed it by versioning the cart so an order only goes through if the cart hasn't changed, and it's been clean in 50 runs since. The other one was the "Proceed to checkout" button showing on an empty cart because a CSS rule overrode the `hidden` attribute.
 
+## Performance
+
+`tests/performance/locustfile.py` is a load test written with Locust. Each simulated shopper browses products, fills a cart and sometimes buys, and the test also checks that the order total is right, not only that the answer was fast.
+
+    pip install -r requirements-perf.txt
+    python app/local_server.py        # in another terminal
+    locust -f tests/performance/locustfile.py --headless --users 20 --spawn-rate 5 --run-time 30s
+
+The run fails if more than 1% of requests fail or if the 95th percentile is over 500 ms. It only runs against a local address, never the live site.
+
+It found a real problem. With 200 users, the local server dropped about 0.3% of requests with "connection reset", and the slowest took around 2 seconds. The server let only 5 new connections wait at a time. After raising that to 128, the same test had no failures and the slowest request took about 35 ms. This was the local test server, not AWS Lambda.
+
 ## CI/CD
 
-There are three workflows in `.github/workflows`.
+There are five workflows in `.github/workflows`.
 
 `ci.yml` runs on every pull request. It lints the code with ruff, runs the unit tests, and checks that the Terraform files are valid. If those pass, it starts the app inside the CI runner and runs the API and UI tests against it. Failed UI tests leave a Playwright trace and a screenshot in the run's artifacts, so I can see what the browser saw.
 
@@ -70,6 +82,8 @@ flowchart LR
 ```
 
 `containers.yml` runs on every pull request too. It builds a Docker image for the app and one for the tests, then runs the full API and UI suite twice: once with Docker Compose, and once inside a Kubernetes cluster that it creates in the runner. More on that below.
+
+`performance.yml` runs the load test on every pull request, against the app inside the CI runner, and saves an HTML report.
 
 On the AWS side, CloudWatch alarms email me about Lambda errors, 5xx responses, slow responses (p95 over 1 second) and throttling, and there's a dashboard for traffic and latency.
 

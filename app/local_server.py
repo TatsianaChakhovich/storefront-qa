@@ -91,11 +91,17 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
+class LocalServer(ThreadingHTTPServer):
+    # The default lets only 5 connections wait. A load test with 200 users showed
+    # some being dropped ("connection reset") and others waiting 1-2 seconds.
+    request_queue_size = 128
+
+
 def main() -> None:
     port = int(os.environ.get("PORT", "8000"))
     # 127.0.0.1 by default; containers set HOST=0.0.0.0 so other pods can reach it.
     host = os.environ.get("HOST", "127.0.0.1")
-    server = ThreadingHTTPServer((host, port), LocalRequestHandler)
+    server = LocalServer((host, port), LocalRequestHandler)
     print(f"Storefront running at http://localhost:{port}")
     server.serve_forever()
 
